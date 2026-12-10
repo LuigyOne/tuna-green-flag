@@ -1,0 +1,412 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { supabase } from "@/lib/supabaseClient";
+
+const FUENTES_RODILLOS = [
+  { id: "SRI", nombre: "SRI Ecuador", subtitulo: "Catastro Tributario y RUC" },
+  { id: "JUDICIAL", nombre: "Función Judicial", subtitulo: "Procesos y Causas" },
+  { id: "SUPA", nombre: "Sistema SUPA", subtitulo: "Pensiones Alimenticias" },
+];
+
+export default function TunaGreenFlagPage() {
+  const [query, setQuery] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [candidatos, setCandidatos] = useState([]);
+  const [investigacion, setInvestigacion] = useState(null);
+  const [desdeCache, setDesdeCache] = useState(false);
+  const [hallazgosVivo, setHallazgosVivo] = useState({});
+  const [mostrarInformeFormal, setMostrarInformeFormal] = useState(false);
+
+  const canalRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (canalRef.current) {
+        supabase.removeChannel(canalRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!cargando) return;
+
+    const channel = supabase
+      .channel("tuna-live-rodillos")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "hallazgos" },
+        (payload) => {
+          const nuevo = payload.new;
+          if (nuevo?.fuente) {
+            setHallazgosVivo((prev) => ({
+              ...prev,
+              [nuevo.fuente]: nuevo,
+            }));
+          }
+        }
+      )
+      .subscribe();
+
+    canalRef.current = channel;
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [cargando]);
+
+  async function ejecutarConsulta(valorBusqueda) {
+    const texto = (valorBusqueda ?? query).trim();
+    if (!texto) return;
+
+    setCargando(true);
+    setErrorMsg("");
+    setCandidatos([]);
+    setInvestigacion(null);
+    setDesdeCache(false);
+    setHallazgosVivo({});
+    setMostrarInformeFormal(false);
+
+    try {
+      const res = await fetch("/api/investigar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: texto }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "No se pudo completar la consulta.");
+      }
+
+      if (data.status === "SIN_COINCIDENCIAS") {
+        setErrorMsg(data.mensaje);
+        setCargando(false);
+        return;
+      }
+
+      if (data.status === "MULTIPLES_CANDIDATOS") {
+        setCandidatos(data.candidatos || []);
+        setCargando(false);
+        return;
+      }
+
+      if (data.status === "COMPLETADO" && data.investigacion) {
+        const inv = data.investigacion;
+        const mapaHallazgos = {};
+        for (const h of inv.hallazgos || []) {
+          mapaHallazgos[h.fuente] = h;
+        }
+        setHallazgosVivo(mapaHallazgos);
+        setInvestigacion(inv);
+        setDesdeCache(Boolean(data.desde_cache));
+      }
+    } catch (err) {
+      setErrorMsg(err.message || "Error inesperado al consultar fuentes.");
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    ejecutarConsulta(query);
+  }
+
+  function seleccionarCandidato(cand) {
+    setQuery(`${cand.cedula} — ${cand.nombre}`);
+    ejecutarConsulta(cand.cedula);
+  }
+
+  const esGreenFlag = investigacion?.veredicto === "GREEN_FLAG";
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between selection:bg-emerald-500/30">
+      <header className="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-20">
+        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center font-black text-slate-950 text-lg shadow-lg shadow-emerald-500/20">
+              T
+            </div>
+            <div>
+              <h1 className="font-extrabold tracking-tight text-lg leading-none">
+                TUNA <span className="text-emerald-400">GREEN FLAG</span>
+              </h1>
+              <p className="text-[11px] text-slate-400 tracking-wide uppercase mt-0.5">
+                OSINT Institucional Ecuador · Realtime & Gemini Flash
+              </p>
+            </div>
+          </div>
+
+          <span className="text-xs px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-400">
+            Manta Builder Day
+          </span>
+        </div>
+      </header>
+
+      <section className="max-w-4xl w-full mx-auto px-4 py-10 flex-1 flex flex-col items-center">
+        <div className="text-center max-w-2xl mb-8">
+          <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-white mb-3">
+            ¿Bandera verde o{" "}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">
+              campo minado
+            </span>
+            ?
+          </h2>
+          <p className="text-slate-400 text-sm sm:text-base">
+            Verifica al instante registros públicos oficiales del{" "}
+            <strong className="text-slate-200">SRI</strong>,{" "}
+            <strong className="text-slate-200">Función Judicial</strong> y{" "}
+            <strong className="text-slate-200">SUPA</strong> con dictamen
+            automatizado por IA.
+          </p>
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="w-full max-w-2xl flex flex-col sm:flex-row gap-3 mb-8"
+        >
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Ingresa cédula (10 dígitos), RUC o apellidos y nombres..."
+            disabled={cargando}
+            className="flex-1 px-4 py-3.5 rounded-xl bg-slate-900 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 transition"
+          />
+          <button
+            type="submit"
+            disabled={cargando || !query.trim()}
+            className="px-6 py-3.5 rounded-xl font-bold bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 transition shadow-lg shadow-emerald-500/20 cursor-pointer"
+          >
+            {cargando ? "Auditando..." : "Verificar"}
+          </button>
+        </form>
+
+        {errorMsg && (
+          <div className="w-full max-w-2xl mb-6 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
+            {errorMsg}
+          </div>
+        )}
+
+        {candidatos.length > 0 && (
+          <div className="w-full max-w-2xl mb-8 bg-slate-900/90 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-sm font-bold text-slate-200 mb-1">
+              Múltiples coincidencias encontradas en el catastro SRI
+            </h3>
+            <p className="text-xs text-slate-400 mb-4">
+              Selecciona el titular exacto para ejecutar la auditoría completa:
+            </p>
+            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              {candidatos.map((c) => (
+                <button
+                  key={c.ruc}
+                  onClick={() => seleccionarCandidato(c)}
+                  className="w-full text-left p-3 rounded-xl bg-slate-950/70 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/40 transition flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <div>
+                    <p className="font-semibold text-sm text-white">
+                      {c.nombre}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      ID: {c.cedula.slice(0, 4)}****{c.cedula.slice(-2)} · RUC{" "}
+                      {c.estado}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-400 shrink-0">
+                    Auditar →
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(cargando || investigacion) && (
+          <div className="w-full max-w-3xl mb-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {FUENTES_RODILLOS.map((rodillo) => {
+                const dato = hallazgosVivo[rodillo.id];
+                const girando = cargando && !dato;
+                const semaforo = dato?.estado_semaforo;
+
+                let bordeClase = "border-slate-800 bg-slate-900/70";
+                let badgeClase = "bg-slate-800 text-slate-400";
+                let badgeTexto = "CONSULTANDO...";
+
+                if (!girando && dato) {
+                  if (semaforo === "GREEN_FLAG") {
+                    bordeClase =
+                      "border-emerald-500/50 bg-emerald-950/20 shadow-lg shadow-emerald-500/10";
+                    badgeClase = "bg-emerald-500/20 text-emerald-300";
+                    badgeTexto = "GREEN FLAG";
+                  } else if (semaforo === "ALERTA") {
+                    bordeClase =
+                      "border-rose-500/60 bg-rose-950/25 shadow-lg shadow-rose-500/10";
+                    badgeClase = "bg-rose-500/20 text-rose-300";
+                    badgeTexto = "ALERTA";
+                  } else {
+                    bordeClase = "border-amber-500/40 bg-amber-950/15";
+                    badgeClase = "bg-amber-500/20 text-amber-300";
+                    badgeTexto = "SIN CONFIRMAR";
+                  }
+                }
+
+                return (
+                  <div
+                    key={rodillo.id}
+                    className={`rounded-2xl border p-5 transition-all duration-300 flex flex-col justify-between ${bordeClase}`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
+                          {rodillo.nombre}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${badgeClase} ${
+                            girando ? "animate-pulse" : ""
+                          }`}
+                        >
+                          {badgeTexto}
+                        </span>
+                      </div>
+
+                      {girando ? (
+                        <div className="py-4 flex flex-col items-center justify-center text-center">
+                          <div className="w-8 h-8 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin mb-2" />
+                          <p className="text-xs text-slate-400 animate-pulse">
+                            Sincronizando portal oficial...
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="text-sm font-semibold text-white leading-snug">
+                          {dato?.titulo || rodillo.subtitulo}
+                        </p>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 mt-4 pt-2 border-t border-slate-800/70">
+                      {rodillo.subtitulo}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {investigacion && (
+          <div
+            className={`w-full max-w-3xl rounded-3xl border p-6 sm:p-8 transition-all ${
+              esGreenFlag
+                ? "border-emerald-500/50 bg-gradient-to-b from-emerald-950/30 to-slate-900"
+                : "border-rose-500/50 bg-gradient-to-b from-rose-950/30 to-slate-900"
+            }`}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-800">
+              <div>
+                <div className="flex items-center gap-2.5 mb-1">
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-black tracking-wide ${
+                      esGreenFlag
+                        ? "bg-emerald-500 text-slate-950"
+                        : "bg-rose-500 text-white"
+                    }`}
+                  >
+                    {esGreenFlag ? "GREEN FLAG" : "ALERTA DETECTADA"}
+                  </span>
+                  {desdeCache && (
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                      Caché LOPDP (TTL 30m)
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-xl sm:text-2xl font-bold text-white mt-2">
+                  {investigacion.nombre_detectado}
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Identificación auditada: {investigacion.cedula_enmascarada} ·
+                  Motor IA: {investigacion.modelo_ia_usado}
+                </p>
+              </div>
+
+              <div className="text-right">
+                <span className="text-xs uppercase tracking-wider text-slate-400 block">
+                  Índice de Confianza
+                </span>
+                <span
+                  className={`text-4xl font-black ${
+                    esGreenFlag ? "text-emerald-400" : "text-rose-400"
+                  }`}
+                >
+                  {investigacion.score_confianza}
+                  <span className="text-lg text-slate-500">/100</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="my-5 p-4 rounded-2xl bg-slate-950/60 border border-slate-800/90">
+              <p className="text-base sm:text-lg font-semibold text-slate-100">
+                “{investigacion.frase_gancho}”
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setMostrarInformeFormal((prev) => !prev)}
+                className="text-xs font-bold uppercase tracking-wider px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+              >
+                {mostrarInformeFormal
+                  ? "Ocultar informe formal"
+                  : "Ver informe formal (ERP / Auditoría)"}
+              </button>
+            </div>
+
+            {mostrarInformeFormal && (
+              <div className="mt-5 pt-5 border-t border-slate-800 space-y-4 text-sm text-slate-300">
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    Dictamen Ejecutivo
+                  </h4>
+                  <p className="leading-relaxed text-slate-200">
+                    {investigacion.resumen_ia}
+                  </p>
+                </div>
+
+                {Array.isArray(investigacion.banderas_rojas) &&
+                  investigacion.banderas_rojas.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-rose-400 mb-1.5">
+                        Observaciones Detectadas
+                      </h4>
+                      <ul className="list-disc list-inside space-y-1 text-rose-200/90">
+                        {investigacion.banderas_rojas.map((b, idx) => (
+                          <li key={idx}>{b}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      <footer className="border-t border-slate-900 bg-slate-950 py-6 px-4 text-center">
+        <p className="max-w-3xl mx-auto text-[11px] text-slate-500 leading-relaxed">
+          <strong className="text-slate-400">
+            Aviso de Transparencia y Protección de Datos (LOPDP Ecuador):
+          </strong>{" "}
+          TUNA GREEN FLAG consulta exclusivamente registros públicos abiertos
+          por mandato legal (SRI, Función Judicial y SUPA) con fines
+          informativos y de debida diligencia. No almacenamos bases de datos
+          permanentes de ciudadanos: las consultas utilizan índices
+          seudonimizados (SHA-256) y caducan automáticamente en 30 minutos.
+        </p>
+      </footer>
+    </main>
+  );
+}
