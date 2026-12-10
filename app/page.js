@@ -25,6 +25,10 @@ const ESTADOS = {
   SIN_CONFIRMAR: { tono: "amber", etiqueta: "SIN CONFIRMAR" },
 };
 
+function IconoPez() {
+  return <span className="tuna-fish" aria-hidden="true" />;
+}
+
 function Rodillo({ fuente, dato, cargando, completo }) {
   const girando = cargando && !dato;
   const estado = dato || completo
@@ -179,7 +183,7 @@ export default function TunaGreenFlagPage() {
     <main className="tuna-shell">
       <header className="tuna-header">
         <div className="tuna-header-inner">
-          <span className="tuna-mark" aria-hidden="true">T</span>
+          <span className="tuna-mark"><IconoPez /></span>
           <h1>TUNA <span>GREEN FLAG</span></h1>
         </div>
       </header>
@@ -239,17 +243,17 @@ export default function TunaGreenFlagPage() {
         </div>
 
         {errorMsg && (
-          <div role="alert" className="w-full p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
+          <div role="alert" className="w-full p-4 rounded-xl bg-amber-50 border border-amber-500/30 text-amber-900 text-sm">
             {errorMsg}
           </div>
         )}
 
         {candidatos.length > 0 && (
-          <div className="w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-5">
-            <h3 className="text-sm font-bold text-slate-200 mb-1">
+          <div className="w-full bg-neutral-50 border border-neutral-200 rounded-2xl p-5">
+            <h3 className="text-sm font-bold text-neutral-800 mb-1">
               Múltiples coincidencias encontradas en el catastro SRI
             </h3>
-            <p className="text-xs text-slate-400 mb-4">
+            <p className="text-xs text-neutral-600 mb-4">
               Selecciona el titular exacto para ejecutar la auditoría completa:
             </p>
             <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
@@ -257,18 +261,18 @@ export default function TunaGreenFlagPage() {
                 <button
                   key={c.ruc}
                   onClick={() => seleccionarCandidato(c)}
-                  className="w-full text-left p-3 rounded-xl bg-slate-950/70 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/40 transition flex items-center justify-between gap-3 cursor-pointer"
+                  className="w-full text-left p-3 rounded-xl bg-white hover:bg-emerald-50 border border-neutral-200 hover:border-emerald-500/40 transition flex items-center justify-between gap-3 cursor-pointer"
                 >
                   <div>
-                    <p className="font-semibold text-sm text-white">
+                    <p className="font-semibold text-sm text-neutral-950">
                       {c.nombre}
                     </p>
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className="text-xs text-neutral-600 mt-0.5">
                       ID: {c.cedula.slice(0, 4)}****{c.cedula.slice(-2)} · RUC{" "}
                       {c.estado}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-emerald-400 shrink-0">
+                  <span className="text-xs font-semibold text-emerald-800 shrink-0">
                     Auditar →
                   </span>
                 </button>
@@ -281,54 +285,54 @@ export default function TunaGreenFlagPage() {
           <div
             className={`slot-verdict w-full rounded-3xl border p-6 sm:p-8 ${
               esGreenFlag
-                ? "border-emerald-500/50 bg-gradient-to-b from-emerald-950/30 to-slate-900"
-                : "border-rose-500/50 bg-gradient-to-b from-rose-950/30 to-slate-900"
+                ? "border-emerald-500/50 bg-gradient-to-b from-emerald-50 to-white"
+                : "border-rose-500/50 bg-gradient-to-b from-rose-50 to-white"
             }`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-800">
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-neutral-200">
               <div>
                 <div className="flex flex-wrap items-center gap-2.5 mb-1">
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-black tracking-wide ${
                       esGreenFlag
-                        ? "bg-emerald-500 text-slate-950"
-                        : "bg-rose-500 text-white"
+                        ? "bg-[#3ecf8e] text-neutral-950"
+                        : "bg-rose-100 text-neutral-950"
                     }`}
                   >
                     {esGreenFlag ? "GREEN FLAG" : "ALERTA DETECTADA"}
                   </span>
                   {desdeCache && (
-                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-300">
                       Caché LOPDP (TTL 30m)
                     </span>
                   )}
                 </div>
-                <h3 className="text-xl sm:text-2xl font-bold text-white mt-2">
+                <h3 className="text-xl sm:text-2xl font-bold text-neutral-950 mt-2">
                   {investigacion.nombre_detectado}
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-neutral-600 mt-0.5">
                   Identificación auditada: {investigacion.cedula_enmascarada} ·
                   Motor IA: {investigacion.modelo_ia_usado}
                 </p>
               </div>
 
               <div className="text-right">
-                <span className="text-xs uppercase tracking-wider text-slate-400 block">
+                <span className="text-xs uppercase tracking-wider text-neutral-600 block">
                   Índice de Confianza
                 </span>
                 <span
                   className={`slot-score ${
-                    esGreenFlag ? "text-emerald-400" : "text-rose-400"
+                    esGreenFlag ? "text-emerald-800" : "text-rose-800"
                   }`}
                 >
                   {investigacion.score_confianza}
-                  <span className="text-lg text-slate-500">/100</span>
+                  <span className="text-lg text-neutral-600">/100</span>
                 </span>
               </div>
             </div>
 
-            <div className="my-5 p-4 rounded-2xl bg-slate-950/60 border border-slate-800/90">
-              <p className="text-base sm:text-lg font-semibold text-slate-100">
+            <div className="my-5 p-4 rounded-2xl bg-white border border-neutral-200">
+              <p className="text-base sm:text-lg font-semibold text-neutral-900">
                 “{investigacion.frase_gancho}”
               </p>
             </div>
@@ -338,7 +342,7 @@ export default function TunaGreenFlagPage() {
                 type="button"
                 aria-expanded={mostrarInformeFormal}
                 onClick={() => setMostrarInformeFormal((prev) => !prev)}
-                className="text-xs font-bold uppercase tracking-wider px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+                className="text-xs font-bold uppercase tracking-wider px-4 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 transition cursor-pointer"
               >
                 {mostrarInformeFormal
                   ? "Ocultar informe formal"
@@ -347,12 +351,12 @@ export default function TunaGreenFlagPage() {
             </div>
 
             {mostrarInformeFormal && (
-              <div className="mt-5 pt-5 border-t border-slate-800 space-y-4 text-sm text-slate-300">
+              <div className="mt-5 pt-5 border-t border-neutral-200 space-y-4 text-sm text-neutral-700">
                 <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-600 mb-1">
                     Dictamen Ejecutivo
                   </h4>
-                  <p className="leading-relaxed text-slate-200">
+                  <p className="leading-relaxed text-neutral-800">
                     {investigacion.resumen_ia}
                   </p>
                 </div>
@@ -360,10 +364,10 @@ export default function TunaGreenFlagPage() {
                 {Array.isArray(investigacion.banderas_rojas) &&
                   investigacion.banderas_rojas.length > 0 && (
                     <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-rose-400 mb-1.5">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-rose-800 mb-1.5">
                         Observaciones Detectadas
                       </h4>
-                      <ul className="list-disc list-inside space-y-1 text-rose-200/90">
+                      <ul className="list-disc list-inside space-y-1 text-rose-900">
                         {investigacion.banderas_rojas.map((b, idx) => (
                           <li key={idx}>{b}</li>
                         ))}
@@ -376,9 +380,9 @@ export default function TunaGreenFlagPage() {
         )}
       </section>
 
-      <footer className="border-t border-slate-900 bg-slate-950 py-6 px-4 text-center">
-        <p className="max-w-3xl mx-auto text-[11px] text-slate-500 leading-relaxed">
-          <strong className="text-slate-400">
+      <footer className="border-t border-neutral-200 bg-[#f8f8f8] py-6 px-4 text-center">
+        <p className="max-w-3xl mx-auto text-[11px] text-neutral-600 leading-relaxed">
+          <strong className="text-neutral-600">
             Aviso de Transparencia y Protección de Datos (LOPDP Ecuador):
           </strong>{" "}
           TUNA GREEN FLAG consulta exclusivamente registros públicos abiertos
