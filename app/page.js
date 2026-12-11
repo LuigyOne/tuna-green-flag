@@ -15,6 +15,15 @@ const ESTADOS = {
   SIN_CONFIRMAR: { tono: "amber", etiqueta: "SIN CONFIRMAR" },
 };
 
+function enmascararInput(texto) {
+  const limpio = String(texto || "").trim();
+  const match = limpio.match(/^(\d{10})(?:\d{3})?(?:\s*[—-]\s*(.+))?$/);
+  if (!match) return limpio;
+  const ced = match[1];
+  const sufijo = match[2] ? ` — ${match[2]}` : "";
+  return `${ced.slice(0, 4)}****${ced.slice(-2)}${sufijo}`;
+}
+
 function IconoPez() {
   return (
     <svg className="tuna-fish" viewBox="0 0 64 64" aria-hidden="true">
@@ -121,9 +130,9 @@ export default function TunaRedFlagPage() {
     };
   }, [cargando]);
 
-  async function ejecutarConsulta(valorBusqueda) {
+  async function ejecutarConsulta(valorBusqueda, etiquetaVisual = null) {
     const texto = (valorBusqueda ?? query).trim();
-    if (!texto) return;
+    if (!texto || texto.includes("****")) return;
 
     setCargando(true);
     setErrorMsg("");
@@ -167,6 +176,7 @@ export default function TunaRedFlagPage() {
         setHallazgosVivo(mapaHallazgos);
         setInvestigacion(inv);
         setDesdeCache(Boolean(data.desde_cache));
+        setQuery(etiquetaVisual || enmascararInput(texto));
       }
     } catch (err) {
       setErrorMsg(err.message || "Error inesperado al consultar fuentes.");
@@ -181,11 +191,13 @@ export default function TunaRedFlagPage() {
   }
 
   function seleccionarCandidato(cand) {
-    setQuery(`${cand.cedula} — ${cand.nombre}`);
-    ejecutarConsulta(cand.cedula);
+    const etiqueta = `${cand.cedula.slice(0, 4)}****${cand.cedula.slice(-2)} — ${cand.nombre}`;
+    setQuery(etiqueta);
+    ejecutarConsulta(cand.cedula, etiqueta);
   }
 
   const esGreenFlag = investigacion?.veredicto === "GREEN_FLAG";
+  const bloqueadoPorMascara = query.includes("****");
 
   return (
     <main className="tuna-shell">
@@ -239,6 +251,11 @@ export default function TunaRedFlagPage() {
                 id="consulta-identidad"
                 type="text"
                 value={query}
+                onFocus={() => {
+                  if (investigacion && query.includes("****")) {
+                    setQuery("");
+                  }
+                }}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Cédula, RUC o apellidos y nombres"
                 disabled={cargando}
@@ -249,7 +266,7 @@ export default function TunaRedFlagPage() {
               className="slot-pull"
               type="submit"
               form="consulta"
-              disabled={cargando || !query.trim()}
+              disabled={cargando || !query.trim() || bloqueadoPorMascara}
               data-pulled={cargando}
             >
               <span className="slot-lever" aria-hidden="true"><span /></span>
@@ -366,7 +383,7 @@ export default function TunaRedFlagPage() {
               </button>
             </div>
 
-{mostrarInformeFormal && (() => {
+            {mostrarInformeFormal && (() => {
               const hallazgoWeb = hallazgosVivo["WEB_OSINT"];
               const resultadosSerper = hallazgoWeb?.detalle?.serper || [];
               const resultadosTavily = hallazgoWeb?.detalle?.tavily || [];
@@ -437,26 +454,45 @@ export default function TunaRedFlagPage() {
                             href={item.enlace}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="block p-3 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-slate-600 transition"
+                            className="group flex items-center gap-3.5 p-3 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-rose-500/40 transition"
                           >
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                                {item.fuente}
-                              </span>
-                              {item.fecha && (
-                                <span className="text-[10px] text-slate-500">
-                                  {item.fecha}
-                                </span>
+                            <div className="w-12 h-12 rounded-xl bg-slate-900 border border-slate-700 group-hover:border-rose-400/50 flex items-center justify-center overflow-hidden shrink-0">
+                              {item.imagen ? (
+                                <img
+                                  src={item.imagen}
+                                  alt={item.dominio || item.fuente}
+                                  loading="lazy"
+                                  className="w-7 h-7 object-contain"
+                                />
+                              ) : (
+                                <span className="text-xs font-black text-slate-400">WEB</span>
                               )}
                             </div>
-                            <p className="text-xs font-semibold text-slate-100 line-clamp-1">
-                              {item.titulo}
-                            </p>
-                            {item.fragmento && (
-                              <p className="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">
-                                {item.fragmento}
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2 mb-0.5">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 truncate">
+                                  {item.fuente} {item.dominio ? `· ${item.dominio}` : ""}
+                                </span>
+                                {item.fecha && (
+                                  <span className="text-[10px] text-slate-500 shrink-0">
+                                    {item.fecha}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs font-semibold text-slate-100 group-hover:text-rose-200 line-clamp-1">
+                                {item.titulo}
                               </p>
-                            )}
+                              {item.fragmento && (
+                                <p className="text-xs text-slate-400 mt-0.5 line-clamp-2 leading-relaxed">
+                                  {item.fragmento}
+                                </p>
+                              )}
+                            </div>
+
+                            <span className="text-xs font-bold text-slate-500 group-hover:text-rose-300 shrink-0">
+                              ↗
+                            </span>
                           </a>
                         ))}
                       </div>
@@ -465,7 +501,6 @@ export default function TunaRedFlagPage() {
                 </div>
               );
             })()}
-
           </div>
         )}
       </section>
