@@ -5,6 +5,7 @@ import {
   buscarCandidatosPorNombre,
   consultarFuentesParalelo,
 } from "@/lib/osintEcuador";
+import { consultarHuellaWebParalelo } from "@/lib/osintWeb";
 import { generarDictamenIA } from "@/lib/geminiAnalizer";
 
 export async function POST(request) {
@@ -27,7 +28,8 @@ export async function POST(request) {
 
     const soloDigitos = rawQuery.replace(/\D/g, "");
     const esNumerico =
-      /^\d{10}(\d{3})?$/.test(soloDigitos) && soloDigitos.length === rawQuery.replace(/\s+/g, "").length;
+      /^\d{10}(\d{3})?$/.test(soloDigitos) &&
+      soloDigitos.length === rawQuery.replace(/\s+/g, "").length;
 
     let cedula = "";
     let nombreDetectado = null;
@@ -40,7 +42,8 @@ export async function POST(request) {
       if (candidatos.length === 0) {
         return NextResponse.json({
           status: "SIN_COINCIDENCIAS",
-          mensaje: "No se encontraron contribuyentes con ese nombre. Prueba ingresando los 10 dígitos de la cédula.",
+          mensaje:
+            "No se encontraron contribuyentes con ese nombre. Prueba ingresando los 10 dígitos de la cédula.",
         });
       }
       if (candidatos.length > 1) {
@@ -91,7 +94,7 @@ export async function POST(request) {
       throw new Error(`Error Supabase insert: ${errInsert.message}`);
     }
 
-    // 3. Ejecutar consultas paralelas e insertar cada hallazgo en vivo (dispara Realtime)
+    // 3. Ejecutar consultas estatales paralelas e insertar cada hallazgo en vivo (dispara Realtime en los 3 rodillos)
     const hallazgosObtenidos = await consultarFuentesParalelo(
       cedula,
       async (hallazgo) => {
@@ -108,7 +111,33 @@ export async function POST(request) {
       }
     );
 
-    // 4. Generar dictamen con Gemini Flash (Fallback Chain)
+    // 3.5. Enriquecimiento web abierto (Serper + Tavily) para el Informe Formal y contexto IA
+    const huellaWeb = await consultarHuellaWebParalelo(nombreDetectado, cedula);
+    const hallazgoWeb = {
+      fuente: "WEB_OSINT",
+      estado_semaforo:
+        huellaWeb.totalMenciones > 0 ? "SIN_CONFIRMAR" : "GREEN_FLAG",
+      titulo:
+        huellaWeb.totalMenciones > 0
+          ? `${huellaWeb.totalMenciones} mención(es) abierta(s) en prensa y web`
+          : "Sin menciones públicas relevantes en web",
+      detalle: {
+        totalMenciones: huellaWeb.totalMenciones,
+        serper: huellaWeb.serper.resultados,
+        tavily: huellaWeb.tavily.resultados,
+      },
+    };
+
+    hallazgosObtenidos.push(hallazgoWeb);
+    await supabaseServer.from("hallazgos").insert({
+      investigacion_id: nuevaInv.id,
+      fuente: hallazgoWeb.fuente,
+      estado_semaforo: hallazgoWeb.estado_semaforo,
+      titulo: hallazgoWeb.titulo,
+      detalle: hallazgoWeb.detalle,
+    });
+
+    // 4. Generar dictamen con Gemini Flash (incluye SRI, Judicial, SUPA y huella web)
     const dictamen = await generarDictamenIA(
       cedulaEnmascarada,
       nombreDetectado,

@@ -366,49 +366,106 @@ export default function TunaRedFlagPage() {
               </button>
             </div>
 
-            {mostrarInformeFormal && (
-              <div className="mt-5 pt-5 border-t border-slate-700 space-y-4 text-sm text-slate-300">
-                <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                    Hallazgos por fuente
-                  </h4>
-                  <dl className="space-y-2">
-                    {FUENTES_RODILLOS.map((fuente) => {
-                      const hallazgo = hallazgosVivo[fuente.id];
-                      const estado = ESTADOS[hallazgo?.estado_semaforo] ?? ESTADOS.SIN_CONFIRMAR;
-                      return (
-                        <div className="report-finding" data-tone={estado.tono} key={fuente.id}>
-                          <dt>{fuente.nombre} <span>{estado.etiqueta}</span></dt>
-                          <dd>{hallazgo?.titulo || "Sin hallazgo disponible"}</dd>
-                        </div>
-                      );
-                    })}
-                  </dl>
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Dictamen Ejecutivo
-                  </h4>
-                  <p className="leading-relaxed text-slate-200">
-                    {investigacion.resumen_ia}
-                  </p>
-                </div>
+{mostrarInformeFormal && (() => {
+              const hallazgoWeb = hallazgosVivo["WEB_OSINT"];
+              const resultadosSerper = hallazgoWeb?.detalle?.serper || [];
+              const resultadosTavily = hallazgoWeb?.detalle?.tavily || [];
+              const mencionesWeb = [...resultadosSerper, ...resultadosTavily];
 
-                {Array.isArray(investigacion.banderas_rojas) &&
-                  investigacion.banderas_rojas.length > 0 && (
-                    <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-rose-300 mb-1.5">
-                        Observaciones Detectadas
+              return (
+                <div className="mt-5 pt-5 border-t border-slate-700 space-y-5 text-sm text-slate-300">
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                      Hallazgos por fuente oficial
+                    </h4>
+                    <dl className="space-y-2">
+                      {FUENTES_RODILLOS.map((fuente) => {
+                        const hallazgo = hallazgosVivo[fuente.id];
+                        const estado = ESTADOS[hallazgo?.estado_semaforo] ?? ESTADOS.SIN_CONFIRMAR;
+                        return (
+                          <div className="report-finding" data-tone={estado.tono} key={fuente.id}>
+                            <dt>{fuente.nombre} <span>{estado.etiqueta}</span></dt>
+                            <dd>{hallazgo?.titulo || "Sin hallazgo disponible"}</dd>
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+                      Dictamen Ejecutivo
+                    </h4>
+                    <p className="leading-relaxed text-slate-200">
+                      {investigacion.resumen_ia}
+                    </p>
+                  </div>
+
+                  {Array.isArray(investigacion.banderas_rojas) &&
+                    investigacion.banderas_rojas.length > 0 && (
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-rose-300 mb-1.5">
+                          Observaciones Detectadas
+                        </h4>
+                        <ul className="list-disc list-inside space-y-1 text-rose-200">
+                          {investigacion.banderas_rojas.map((b, idx) => (
+                            <li key={idx}>{b}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                        Huella Digital y Prensa Abierta (Serper + Tavily)
                       </h4>
-                      <ul className="list-disc list-inside space-y-1 text-rose-200">
-                        {investigacion.banderas_rojas.map((b, idx) => (
-                          <li key={idx}>{b}</li>
-                        ))}
-                      </ul>
+                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                        {mencionesWeb.length} coincidencia(s)
+                      </span>
                     </div>
-                  )}
-              </div>
-            )}
+
+                    {mencionesWeb.length === 0 ? (
+                      <p className="text-xs text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+                        Sin menciones públicas relevantes detectadas en prensa o índices abiertos.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                        {mencionesWeb.map((item, idx) => (
+                          <a
+                            key={`${item.enlace}-${idx}`}
+                            href={item.enlace}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block p-3 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-slate-600 transition"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                                {item.fuente}
+                              </span>
+                              {item.fecha && (
+                                <span className="text-[10px] text-slate-500">
+                                  {item.fecha}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs font-semibold text-slate-100 line-clamp-1">
+                              {item.titulo}
+                            </p>
+                            {item.fragmento && (
+                              <p className="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                                {item.fragmento}
+                              </p>
+                            )}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
           </div>
         )}
       </section>
