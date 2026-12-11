@@ -91,8 +91,10 @@ En procesos de contratación, validación comercial, arrendamiento o prevención
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/smartphone_cap1.png" alt="Cabina móvil" width="240" /> | <img src="docs/screenshots/smartphone_cap2.png" alt="Dictamen móvil" width="240" /> | <img src="docs/screenshots/smartphone_cap3.png" alt="Informe formal móvil" width="240" /> |
 ---
+## 🏆 Origen del Proyecto (BuilderDay Hackathon)
 
-
+Este proyecto fue concebido y levantado inicialmente durante el **BuilderDay Hackathon** convocado por **Supabase** y **OpenAI / Codex**, donde nació como un prototipo experimental de verificación rápida de fuentes públicas bajo la premisa de demostrar cómo la orquestación de APIs abiertas, bases de datos en tiempo real y modelos de lenguaje pueden transformar consultas burocráticas dispersas en una experiencia interactiva auditable. Posteriormente evolucionó hacia una arquitectura autónoma desplegada en Vercel, incorporando desambiguación tributaria, huella digital abierta y controles de privacidad alineados con la LOPDP de Ecuador.
+---
 ## ⚖️ Aviso Legal, Transparencia y Protección de Datos (Disclaimers)
 
 1. **Fuentes Exclusivamente Públicas:**
